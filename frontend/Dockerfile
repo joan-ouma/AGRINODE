@@ -1,18 +1,15 @@
-FROM node:18-alpine
-
+# Stage 1: build the static production bundle
+FROM node:18-alpine AS build
 WORKDIR /app
 
-# Copy package.json and package-lock.json (if available)
 COPY package*.json ./
+RUN npm ci
 
-# Install dependencies
-RUN npm install
-
-# Copy the rest of the application
 COPY . .
+RUN npm run build
 
-# Expose Vite's default dev port
-EXPOSE 5173
-
-# Run Vite dev server, bound to 0.0.0.0 so it's accessible outside the container
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+# Stage 2: serve the bundle with nginx (no dev server in production)
+FROM nginx:1.27-alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80

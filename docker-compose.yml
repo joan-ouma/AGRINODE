@@ -1,46 +1,27 @@
 services:
   mqtt-broker:
-    image: eclipse-mosquitto:latest
+    image: eclipse-mosquitto:2
     container_name: agrinode-broker
     volumes:
-      - ../mosquitto/config:/mosquitto/config
-      - ../mosquitto/data:/mosquitto/data
-      - ../mosquitto/log:/mosquitto/log
+      - ./mosquitto/config:/mosquitto/config:ro
+      - mqtt-data:/mosquitto/data
+    # Port 1883 is published so ESP32/ESP8266 devices on the farm network can reach the broker.
+    ports:
+      - "${MQTT_HOST_PORT:-1883}:1883"
     restart: unless-stopped
 
   postgres-db:
     image: postgres:15
     container_name: agrinode-postgres
     environment:
-      POSTGRES_USER: agrinode_admin
-      POSTGRES_PASSWORD: supersecretpassword
+      POSTGRES_USER: ${POSTGRES_USER:-agrinode_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: agrinode
-    ports:
-      - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
-    restart: unless-stopped
-
-  pgadmin:
-    image: dpage/pgadmin4
-    container_name: agrinode-pgadmin
-    environment:
-      PGADMIN_DEFAULT_EMAIL: admin@agrinode.local
-      PGADMIN_DEFAULT_PASSWORD: adminpassword
-    ports:
-      - "5050:80"
-    depends_on:
-      - postgres-db
-    restart: unless-stopped
-
-  zookeeper:
-    image: confluentinc/cp-zookeeper:7.6.1
-    container_name: agrinode-zookeeper
-    environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-      ZOOKEEPER_TICK_TIME: 2000
-    ports:
-      - "2181:2181"
+      # Runs the SQL migrations in order on first start (only when the data volume is empty)
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    # Not published to the host: reachable only inside the Docker network
     restart: unless-stopped
 
   agrinode-api:
@@ -48,17 +29,22 @@ services:
       context: .
       dockerfile: Dockerfile.api
     restart: always
-    # We do NOT map ports to the host. We want this hidden behind Nginx!
+    environment:
+      POSTGRES_DSN: postgres://${POSTGRES_USER:-agrinode_admin}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@agrinode-postgres:5432/agrinode?sslmode=disable
     depends_on:
       - postgres-db
+    # Not published to the host: traffic goes through nginx
     deploy:
-      replicas: 2 # THIS IS THE BOSS MOVE: Spin up TWO identical Go APIs
+      replicas: 2
 
   agrinode-simulator:
     build:
       context: .
       dockerfile: Dockerfile.simulator
     restart: always
+    environment:
+      MQTT_USER: ${MQTT_USER:?set MQTT_USER in .env}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?set MQTT_PASSWORD in .env}
     depends_on:
       - mqtt-broker
 
@@ -67,6 +53,9 @@ services:
       context: .
       dockerfile: Dockerfile.ingestion
     restart: always
+    environment:
+      MQTT_USER: ${MQTT_USER:?set MQTT_USER in .env}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?set MQTT_PASSWORD in .env}
     depends_on:
       - mqtt-broker
       - kafka
@@ -76,6 +65,8 @@ services:
       context: .
       dockerfile: Dockerfile.storage
     restart: always
+    environment:
+      POSTGRES_DSN: postgres://${POSTGRES_USER:-agrinode_admin}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@agrinode-postgres:5432/agrinode?sslmode=disable
     depends_on:
       - postgres-db
       - kafka
@@ -92,6 +83,8 @@ services:
       context: .
       dockerfile: Dockerfile.event-publisher
     restart: always
+    environment:
+      POSTGRES_DSN: postgres://${POSTGRES_USER:-agrinode_admin}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@agrinode-postgres:5432/agrinode?sslmode=disable
     depends_on:
       - postgres-db
       - kafka
@@ -101,6 +94,9 @@ services:
       context: .
       dockerfile: Dockerfile.command
     restart: always
+    environment:
+      MQTT_USER: ${MQTT_USER:?set MQTT_USER in .env}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:?set MQTT_PASSWORD in .env}
     depends_on:
       - mqtt-broker
       - kafka
@@ -112,33 +108,41 @@ services:
     restart: always
     depends_on:
       - agrinode-mongodb
+      - kafka
 
   agrinode-frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     restart: always
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
+    depends_on:
+      - agrinode-api
 
   nginx:
-    image: nginx:latest
+    image: nginx:1.27-alpine
     ports:
-      - "80:80" # This is the ONLY open door to the outside world
+      - "80:80" # The only HTTP entry point to the stack
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
       - agrinode-api
       - agrinode-frontend
+      - agrinode-analytics
+    restart: unless-stopped
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.1
+    container_name: agrinode-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    restart: unless-stopped
 
   kafka:
     image: confluentinc/cp-kafka:7.6.1
     container_name: agrinode-kafka
     depends_on:
       - zookeeper
-    ports:
-      - "9092:9092"
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
@@ -151,3 +155,4 @@ services:
 volumes:
   postgres-data:
   mongodb-data:
+  mqtt-data:

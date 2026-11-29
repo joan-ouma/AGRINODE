@@ -4,6 +4,8 @@ import (
 	"log"
 	"time"
 
+	"AGRINODE/internal/config"
+
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	"github.com/lib/pq"
 )
@@ -18,7 +20,7 @@ func main() {
 	topic := "anomaly-events"
 
 	// 2. Set up the PostgreSQL Listener
-	connStr := "postgres://agrinode_admin:supersecretpassword@agrinode-postgres:5432/agrinode?sslmode=disable"
+	connStr := config.Required("POSTGRES_DSN")
 
 	// The listener needs a callback function to report connection drops
 	reportProblem := func(ev pq.ListenerEventType, err error) {

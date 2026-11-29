@@ -1,0 +1,12 @@
+# Secrets
+.env
+mosquitto/config/passwd
+
+# Broker runtime data
+mosquitto/data/
+mosquitto/log/
+
+# Go / editor noise
+*.exe
+.idea/
+.vscode/

@@ -9,6 +9,8 @@ import (
 	"syscall"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"AGRINODE/internal/config"
+
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 )
 
@@ -50,8 +52,8 @@ func main() {
 	opts.SetClientID("agrinode-ingest-kafka")
 
 	// THESE MATCH MOSQUITTO SETUP
-	opts.SetUsername("agrinode_device")
-	opts.SetPassword("farm_secret")
+	opts.SetUsername(config.Required("MQTT_USER"))
+	opts.SetPassword(config.Required("MQTT_PASSWORD"))
 
 	opts.SetDefaultPublishHandler(messageHandler)
 

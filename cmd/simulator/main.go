@@ -7,6 +7,8 @@ import (
 	"math/rand"
 	"time"
 
+	"AGRINODE/internal/config"
+
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 )
 
@@ -22,8 +24,8 @@ func main() {
 	opts.SetClientID("agrinode-sim-01")
 
 	// Add these two lines so the simulator can log in:
-	opts.SetUsername("agrinode_device")
-	opts.SetPassword("farm_secret")
+	opts.SetUsername(config.Required("MQTT_USER"))
+	opts.SetPassword(config.Required("MQTT_PASSWORD"))
 
 	client := mqtt.NewClient(opts)
 	if token := client.Connect(); token.Wait() && token.Error() != nil {

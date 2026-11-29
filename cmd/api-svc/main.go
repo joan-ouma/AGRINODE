@@ -5,6 +5,8 @@ import (
 	"log"
 	"net/http"
 
+	"AGRINODE/internal/config"
+
 	"github.com/gin-gonic/gin"
 	_ "github.com/lib/pq"
 )
@@ -26,7 +28,7 @@ func main() {
 	var err error
 
 	// 1. Connect to PostgreSQL
-	connStr := "postgres://agrinode_admin:supersecretpassword@agrinode-postgres:5432/agrinode?sslmode=disable"
+	connStr := config.Required("POSTGRES_DSN")
 	db, err = sql.Open("postgres", connStr)
 	if err != nil {
 		log.Fatal("failed to open db connection: ", err)

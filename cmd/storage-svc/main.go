@@ -9,6 +9,8 @@ import (
 	"os/signal"
 	"syscall"
 
+	"AGRINODE/internal/config"
+
 	"github.com/confluentinc/confluent-kafka-go/kafka"
 	_ "github.com/lib/pq"
 )
@@ -21,8 +23,8 @@ type SensorData struct {
 
 func main() {
 	// 1. Connect to PostgreSQL (Updated with your exact compose credentials)
-	connStr := "postgres://agrinode_admin:supersecretpassword@agrinode-postgres:5432/agrinode?sslmode=disable"
-	
+	connStr := config.Required("POSTGRES_DSN")
+
 	db, err := sql.Open("postgres", connStr)
 	if err != nil {
 		log.Fatal("failed to open db connection: ", err)

@@ -28,16 +28,33 @@ The system is built using a modern microservices architecture, entirely orchestr
 
 Ensure you have Docker and Docker Compose installed on your system.
 
-### 1. Build and Run the Stack
+### 1. Configure Secrets
+Secrets are read from a `.env` file (never committed to git):
+```bash
+cp .env.example .env
+# edit .env: set POSTGRES_PASSWORD and MQTT_PASSWORD to strong values
+```
+
+Create the MQTT password file used by the broker (the user must match `MQTT_USER` in `.env`):
+```bash
+docker run --rm -v "$PWD/mosquitto/config:/mosquitto/config" eclipse-mosquitto:2 \
+  mosquitto_passwd -b -c /mosquitto/config/passwd agrinode_device "<MQTT_PASSWORD>"
+docker run --rm -v "$PWD/mosquitto/config:/c" alpine chmod 644 /c/passwd
+```
+The ESP32 firmware (`firmware/esp32_node/esp32_node.ino`) must use the same MQTT user and password.
+
+### 2. Build and Run the Stack
 ```bash
 docker compose up -d --build
 ```
-This will spin up all 16 containers including the databases, message brokers, microservices, and the frontend web server.
+This starts the databases, message brokers, microservices, and the production frontend behind Nginx.
+The database schema in `db/migrations/` is applied automatically the first time Postgres starts.
+Only port **80** (HTTP) and the MQTT port (**1883**, or `MQTT_HOST_PORT` from `.env`) are published to the host.
 
-### 2. Access the Dashboard
-Navigate to `http://localhost` in your browser. The dashboard is fully mobile-responsive and will display live incoming telemetry data immediately.
+### 3. Access the Dashboard
+Navigate to `http://localhost` (or `http://<server-ip>` when hosted). The dashboard is fully mobile-responsive and will display live incoming telemetry data immediately.
 
-### 3. Monitor the Autonomous Loop
+### 4. Monitor the Autonomous Loop
 You can watch the system detect anomalies and issue commands by checking the command service logs:
 ```bash
 docker compose logs -f agrinode-command

@@ -9,6 +9,8 @@ import (
 	"syscall"
 
 	"github.com/confluentinc/confluent-kafka-go/kafka"
+	"AGRINODE/internal/config"
+
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 )
 
@@ -27,8 +29,8 @@ func main() {
 	opts := mqtt.NewClientOptions()
 	opts.AddBroker("tcp://agrinode-broker:1883")
 	opts.SetClientID("agrinode_command_svc")
-	opts.SetUsername("agrinode_device")
-	opts.SetPassword("farm_secret")
+	opts.SetUsername(config.Required("MQTT_USER"))
+	opts.SetPassword(config.Required("MQTT_PASSWORD"))
 
 	mqttClient := mqtt.NewClient(opts)
 	if token := mqttClient.Connect(); token.Wait() && token.Error() != nil {
